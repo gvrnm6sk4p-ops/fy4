@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f2ec">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="小说译匠">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>小说译匠 v3 高效版</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>小说译匠 <span>v3 高效版</span></h1>
+      <p id="bookTitle">尚未导入小说</p>
+    </div>
+    <div class="top-actions">
+      <label class="button" for="novelFile">导入 EPUB / TXT</label>
+      <input id="novelFile" class="hidden" type="file" accept=".epub,.txt,application/epub+zip,text/plain">
+      <button id="translateButton" class="button primary">开始翻译</button>
+      <button id="pauseButton" class="button" disabled>暂停</button>
+      <button id="exportButton" class="button secondary">导出 TXT</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="nav" id="nav">
+      <button class="active" data-panel="workspace">翻译工作台</button>
+      <button data-panel="glossary">术语表</button>
+      <button data-panel="characters">人物数据库</button>
+      <button data-panel="analysis">章节分析</button>
+      <button data-panel="reader">整体阅读</button>
+      <button data-panel="diagnostics">导入诊断</button>
+      <button data-panel="settings">设置</button>
+    </nav>
+
+    <main class="main">
+      <section id="panel-workspace" class="panel active">
+        <div class="card controls-card">
+          <div class="field chapter-field">
+            <label for="chapterSelect">当前章节</label>
+            <select id="chapterSelect" disabled><option>尚未导入</option></select>
+          </div>
+          <div class="progress-area">
+            <div class="progress"><div id="progressBar"></div></div>
+            <div id="progressText" class="small muted">等待导入小说</div>
+          </div>
+          <div class="inline-actions">
+            <button id="analyzeButton" class="button small">分析本章（额外 1 次请求）</button>
+            <button id="deepParseButton" class="button small">重新深度解析 EPUB</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="dual-title"><div>日文原文</div><div>中文译文</div></div>
+          <div id="paragraphList" class="paragraph-list">
+            <div class="empty">导入 EPUB 或 TXT 后，正文会显示在这里。</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-glossary" class="panel">
+        <div class="card">
+          <div class="card-head"><h2>术语表</h2><button id="saveGlossaryButton" class="button small">保存</button></div>
+          <div class="card-body">
+            <p class="notice">支持 <code>原文=&gt;译名</code>、<code>原文=译名</code>。多个别名可用 <code>|</code> 分隔。每条单独一行。</p>
+            <textarea id="glossaryInput" spellcheck="false" placeholder="小钩ハレ|ハレ|ハレさん=>小钩晴&#10;ミレニアム=>千年&#10;シャーレ=>夏莱"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-characters" class="panel">
+        <div class="card">
+          <div class="card-head"><h2>人物数据库</h2><button id="saveCharactersButton" class="button small">保存</button></div>
+          <div class="card-body">
+            <p class="notice">保存为 JSON。高效模式会在翻译响应中同步更新人物信息，不额外发请求；手动章节分析除外。</p>
+            <textarea id="charactersInput" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-analysis" class="panel">
+        <div class="card">
+          <div class="card-head"><h2>章节分析</h2><button id="reanalyzeButton" class="button small">重新分析</button></div>
+          <div id="analysisOutput" class="card-body analysis-output muted">尚未生成章节分析。</div>
+        </div>
+      </section>
+
+      <section id="panel-reader" class="panel">
+        <article id="readerOutput" class="card reader"><div class="empty">译文完成后可在这里连续阅读。</div></article>
+      </section>
+
+      <section id="panel-diagnostics" class="panel">
+        <div class="card">
+          <div class="card-head"><h2>导入诊断</h2><button id="copyDiagnosticsButton" class="button small">复制诊断</button></div>
+          <div class="card-body">
+            <p class="notice">这里会显示 EPUB 的 OPF、spine、正文文件和段落提取情况。若某章显示 0 段，可用“重新深度解析 EPUB”。</p>
+            <pre id="diagnosticsOutput" class="log">尚无诊断信息。</pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-settings" class="panel">
+        <div class="settings-grid">
+          <div class="card">
+            <div class="card-head"><h2>Gemini API</h2><button id="testApiButton" class="button small">测试连接</button></div>
+            <div class="card-body stack">
+              <div class="field">
+                <label for="apiKeyInput">API Key</label>
+                <div class="input-row"><input id="apiKeyInput" type="password" autocomplete="off" placeholder="粘贴 Google AI Studio API Key"><button id="showKeyButton" class="button small">显示</button></div>
+              </div>
+              <div class="field">
+                <label for="modelSelect">模型</label>
+                <div class="input-row"><select id="modelSelect"><option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option><option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option></select><button id="refreshModelsButton" class="button small">刷新模型</button></div>
+              </div>
+              <p class="notice warning">密钥只保存在当前浏览器本地，不会写入 GitHub 文件或导出的小说。纯前端网页仍无法做到服务器级别的密钥保护，仅限个人使用。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>高效翻译参数</h2><button id="saveSettingsButton" class="button small">保存</button></div>
+            <div class="card-body"><p class="notice">默认约 9000 日文字符合并为 1 次请求；429 不会再触发递归拆分或逐段补发。建议免费额度保持 13 秒以上间隔。</p><div class="settings-fields">
+              <div class="field"><label for="charBudgetInput">每次请求原文字符数</label><input id="charBudgetInput" type="number" min="1500" max="24000" step="500" value="9000"></div>
+              <div class="field"><label for="maxBatchParagraphsInput">每次最多段落数</label><input id="maxBatchParagraphsInput" type="number" min="1" max="100" value="40"></div>
+              <div class="field"><label for="intervalInput">最小请求间隔（秒）</label><input id="intervalInput" type="number" min="1" max="120" value="13"></div>
+              <div class="field"><label for="retryInput">普通错误重试次数</label><input id="retryInput" type="number" min="0" max="5" value="2"></div>
+              <div class="field"><label for="quotaWaitsInput">429 自动等待次数</label><input id="quotaWaitsInput" type="number" min="0" max="60" value="12"></div>
+              <div class="field"><label for="temperatureInput">温度</label><input id="temperatureInput" type="number" min="0" max="1" step="0.05" value="0.15"></div>
+              <div class="field"><label for="maxParagraphInput">单段最大字符数</label><input id="maxParagraphInput" type="number" min="400" max="5000" step="100" value="1800"></div>
+              <label class="check"><input id="quotaAutoWaitInput" type="checkbox" checked> 遇到 429 自动等待并重试</label>
+              <label class="check"><input id="strictGlossaryInput" type="checkbox" checked> 本地术语占位保护（不额外调用 AI）</label>
+              <label class="check"><input id="integratedMemoryInput" type="checkbox" checked> 翻译时同步更新章节与人物记忆（不额外调用 AI）</label>
+              <label class="check"><input id="autoAnalyzeInput" type="checkbox"> 每章开始前独立分析（会额外消耗 1 次请求）</label>
+            </div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>本地项目</h2>
+            <div class="inline-actions">
+              <button id="backupButton" class="button small">备份项目</button>
+              <label class="button small" for="restoreFile">恢复项目</label>
+              <input id="restoreFile" class="hidden" type="file" accept=".json,application/json">
+              <button id="clearButton" class="button small danger">清空全部</button>
+            </div>
+          </div>
+          <div class="card-body"><pre id="runtimeLog" class="log">应用已启动。</pre></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
